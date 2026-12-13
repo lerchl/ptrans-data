@@ -1,6 +1,6 @@
 {
   "db_name": "MySQL",
-  "query": "DELETE FROM lios WHERE id = ?",
+  "query": "DELETE FROM dios WHERE id = ?",
   "describe": {
     "columns": [],
     "parameters": {
@@ -8,5 +8,5 @@
     },
     "nullable": []
   },
-  "hash": "37f9f985fc380e1a4d7268a554e4c28b56bd7af8483da47a9cfd2bda8e9caac8"
+  "hash": "75435f48edb246fd4ce3234564aa1be1f3b12ea9813c0aaae0a16abbbab1179b"
 }

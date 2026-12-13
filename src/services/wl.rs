@@ -6,7 +6,7 @@ use reqwest::Client;
 use crate::{
     dtos::internal::{DepartureDto, TripDto},
     models::{
-        internal::{IntervalLio, Station},
+        internal::{Dio, Station},
         wl::{
             Departure, Line, MonitorData, MonitorResponse, StationCsvRow, TrafficInfoData,
             TrafficInfoResponse,
@@ -40,8 +40,8 @@ pub async fn get_stations() -> Result<Vec<Station>, Box<dyn std::error::Error>> 
     Ok(rows)
 }
 
-pub async fn fetch_trips_for_lios(lios: &Vec<&IntervalLio>) -> Vec<TripDto> {
-    let divas = lios
+pub async fn fetch_trips_for_dios(dios: &Vec<&Dio>) -> Vec<TripDto> {
+    let divas = dios
         .iter()
         .map(|l| l.provider_id.clone())
         .unique()
@@ -72,36 +72,36 @@ pub async fn fetch_trips_for_lios(lios: &Vec<&IntervalLio>) -> Vec<TripDto> {
         .filter_map(|m| m.lines.first())
         .collect::<Vec<&Line>>();
 
-    lios.iter()
-        .map(|lio| (*lio, find_line_matching_lio(&lines, lio)))
-        .map(|pair| lio_line_pair_to_trip_dto(&pair))
+    dios.iter()
+        .map(|dio| (*dio, find_line_matching_dio(&lines, dio)))
+        .map(|pair| dio_line_pair_to_trip_dto(&pair))
         .collect::<Vec<TripDto>>()
 }
 
-fn find_line_matching_lio<'a>(lines: &'a Vec<&Line>, lio: &'a IntervalLio) -> Option<&'a Line> {
+fn find_line_matching_dio<'a>(lines: &'a Vec<&Line>, dio: &'a Dio) -> Option<&'a Line> {
     lines
         .iter()
         .filter(|line| {
             line.name
                 .trim()
                 .to_lowercase()
-                .contains(&lio.line.to_lowercase())
+                .contains(&dio.line.to_lowercase())
                 && line
                     .towards
                     .trim()
                     .to_lowercase()
-                    .contains(&lio.direction.to_lowercase())
+                    .contains(&dio.direction.to_lowercase())
         })
         .next()
         .map(|line| *line)
 }
 
-fn lio_line_pair_to_trip_dto(pair: &(&IntervalLio, Option<&Line>)) -> TripDto {
-    let (lio, line) = pair;
+fn dio_line_pair_to_trip_dto(pair: &(&Dio, Option<&Line>)) -> TripDto {
+    let (dio, line) = pair;
 
     TripDto {
-        line: lio.line.clone(),
-        direction: lio.direction.clone(),
+        line: dio.line.clone(),
+        direction: dio.direction.clone(),
         foot_minutes_to_station: 5,
         departures: line.map_or(vec![], |l| {
             l.departures
@@ -148,8 +148,8 @@ fn line_departure_to_departure_dto(d: &Departure) -> DepartureDto {
     }
 }
 
-pub async fn fetch_traffic_info_for_lios(lios: &Vec<&IntervalLio>) -> String {
-    let lines = lios
+pub async fn fetch_traffic_info_for_dios(dios: &Vec<&Dio>) -> String {
+    let lines = dios
         .iter()
         .map(|l| l.line.clone())
         .unique()
