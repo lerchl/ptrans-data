@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::{
     AppState,
-    dtos::internal::{ErrorDto, LioCreateDto, LioViewDto, TimetableDto, TripDto},
+    dtos::internal::{ErrorDto, DioCreateDto, DioViewDto, TimetableDto, TripDto},
     models::{
         internal::{Dio, Station},
         oebb::Departure,
@@ -16,11 +16,11 @@ use crate::{
     services::{oebb, wl},
 };
 
-pub async fn get_lio(
+pub async fn get_dio(
     State(app_state): State<AppState>,
-) -> Result<Json<Vec<LioViewDto>>, StatusCode> {
+) -> Result<Json<Vec<DioViewDto>>, StatusCode> {
     let dios =
-        sqlx::query_as::<_, LioViewDto>("SELECT id, provider, station, line, direction FROM dios")
+        sqlx::query_as::<_, DioViewDto>("SELECT id, provider, station, line, direction FROM dios")
             .fetch_all(&app_state.pool)
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -28,10 +28,10 @@ pub async fn get_lio(
     Ok(Json(dios))
 }
 
-pub async fn create_lio(
+pub async fn create_dio(
     State(app_state): State<AppState>,
-    Json(input): Json<LioCreateDto>,
-) -> Result<(StatusCode, Json<LioViewDto>), (StatusCode, Json<ErrorDto>)> {
+    Json(input): Json<DioCreateDto>,
+) -> Result<(StatusCode, Json<DioViewDto>), (StatusCode, Json<ErrorDto>)> {
     if input.provider.as_str() == "Wiener Linien" {
         let mut found_stations = app_state
             .stations
@@ -155,7 +155,7 @@ pub async fn create_lio(
         return match create_result {
             Ok(_) => Ok((
                 StatusCode::CREATED,
-                Json(LioViewDto {
+                Json(DioViewDto {
                     id,
                     provider: input.provider,
                     station: input.station,
@@ -166,7 +166,7 @@ pub async fn create_lio(
             Err(_e) => Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(ErrorDto {
-                    message: "Failed to create LIO.".to_string(),
+                    message: "Failed to create DIO.".to_string(),
                 }),
             )),
         };
@@ -253,7 +253,7 @@ pub async fn create_lio(
         return match create_result {
             Ok(_) => Ok((
                 StatusCode::CREATED,
-                Json(LioViewDto {
+                Json(DioViewDto {
                     id,
                     provider: input.provider,
                     station: input.station,
@@ -264,7 +264,7 @@ pub async fn create_lio(
             Err(_e) => Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(ErrorDto {
-                    message: "Failed to create LIO.".to_string(),
+                    message: "Failed to create DIO.".to_string(),
                 }),
             )),
         };
@@ -278,7 +278,7 @@ pub async fn create_lio(
     }
 }
 
-pub async fn delete_lio(
+pub async fn delete_dio(
     State(app_state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, StatusCode> {
@@ -307,12 +307,12 @@ pub async fn get_timetable(
 
     let wl_dios = dios
         .iter()
-        .filter(|lio| lio.provider.as_str() == "Wiener Linien")
+        .filter(|dio| dio.provider.as_str() == "Wiener Linien")
         .collect::<Vec<&Dio>>();
 
     let oebb_dios = dios
         .iter()
-        .filter(|lio| lio.provider.as_str() == "OEBB")
+        .filter(|dio| dio.provider.as_str() == "OEBB")
         .collect::<Vec<&Dio>>();
 
     let mut trips = [

@@ -12,7 +12,7 @@ pub struct ErrorDto {
 }
 
 #[derive(Debug, Serialize, FromRow)]
-pub struct LioViewDto {
+pub struct DioViewDto {
     pub id: String,
     pub provider: String,
     pub station: String,
@@ -21,7 +21,7 @@ pub struct LioViewDto {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct LioCreateDto {
+pub struct DioCreateDto {
     pub provider: String,
     pub station: String,
     pub line: String,
