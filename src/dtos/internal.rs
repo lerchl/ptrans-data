@@ -20,12 +20,26 @@ pub struct DioViewDto {
     pub direction: String,
 }
 
+#[derive(Debug, Serialize, FromRow)]
+pub struct LioViewDto {
+    pub id: String,
+    pub provider: String,
+    pub line: String,
+    pub verified: bool,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct DioCreateDto {
     pub provider: String,
     pub station: String,
     pub line: String,
     pub direction: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct LioCreateDto {
+    pub provider: String,
+    pub line: String,
 }
 
 #[derive(Clone, Debug, Serialize)]

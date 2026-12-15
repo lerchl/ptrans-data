@@ -7,7 +7,9 @@ use uuid::Uuid;
 
 use crate::{
     AppState,
-    dtos::internal::{ErrorDto, DioCreateDto, DioViewDto, TimetableDto, TripDto},
+    dtos::internal::{
+        DioCreateDto, DioViewDto, ErrorDto, LioCreateDto, LioViewDto, TimetableDto, TripDto,
+    },
     models::{
         internal::{Dio, Station},
         oebb::Departure,
@@ -26,6 +28,17 @@ pub async fn get_dio(
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(Json(dios))
+}
+
+pub async fn get_lio(
+    State(app_state): State<AppState>,
+) -> Result<Json<Vec<LioViewDto>>, StatusCode> {
+    let lios = sqlx::query_as::<_, LioViewDto>("SELECT id, provider, line, verified FROM lios")
+        .fetch_all(&app_state.pool)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok(Json(lios))
 }
 
 pub async fn create_dio(
@@ -278,11 +291,69 @@ pub async fn create_dio(
     }
 }
 
+pub async fn create_lio(
+    State(app_state): State<AppState>,
+    Json(input): Json<LioCreateDto>,
+) -> Result<(StatusCode, Json<LioViewDto>), (StatusCode, Json<ErrorDto>)> {
+    if input.provider.as_str() != "OEBB" && input.provider.as_str() != "Wiener Linien" {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ErrorDto {
+                message: format!("Provider '{}' not supported", input.provider),
+            }),
+        ));
+    }
+
+    let id = Uuid::new_v4().to_string();
+    let create_result = sqlx::query!(
+        r#"INSERT INTO lios (id, provider, line) VALUES (?, ?, ?)"#,
+        id,
+        input.provider,
+        input.line
+    )
+    .execute(&app_state.pool)
+    .await;
+
+    return match create_result {
+        Ok(_) => Ok((
+            StatusCode::CREATED,
+            Json(LioViewDto {
+                id,
+                provider: input.provider,
+                line: input.line,
+                verified: false,
+            }),
+        )),
+        Err(_e) => Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorDto {
+                message: "Failed to create LIO.".to_string(),
+            }),
+        )),
+    };
+}
+
 pub async fn delete_dio(
     State(app_state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, StatusCode> {
     let res = sqlx::query!("DELETE FROM dios WHERE id = ?", id)
+        .execute(&app_state.pool)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    if res.rows_affected() == 0 {
+        return Err(StatusCode::NOT_FOUND);
+    }
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn delete_lio(
+    State(app_state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, StatusCode> {
+    let res = sqlx::query!("DELETE FROM lios WHERE id = ?", id)
         .execute(&app_state.pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
