@@ -11,7 +11,7 @@ use crate::{
         DioCreateDto, DioViewDto, ErrorDto, LioCreateDto, LioViewDto, TimetableDto, TripDto,
     },
     models::{
-        internal::{Dio, Station},
+        internal::{Dio, Lio, Station},
         oebb::Departure,
         wl::{Monitor, MonitorResponse},
     },
@@ -295,7 +295,7 @@ pub async fn create_lio(
     State(app_state): State<AppState>,
     Json(input): Json<LioCreateDto>,
 ) -> Result<(StatusCode, Json<LioViewDto>), (StatusCode, Json<ErrorDto>)> {
-    if input.provider.as_str() != "OEBB" && input.provider.as_str() != "Wiener Linien" {
+    if input.provider.as_str() != "Wiener Linien" {
         return Err((
             StatusCode::BAD_REQUEST,
             Json(ErrorDto {
@@ -368,6 +368,19 @@ pub async fn delete_lio(
 pub async fn get_timetable(
     State(app_state): State<AppState>,
 ) -> Result<(StatusCode, Json<TimetableDto>), StatusCode> {
+    let lios = sqlx::query_as::<_, Lio>("SELECT id, provider, line, verified FROM lios")
+        .fetch_all(&app_state.pool)
+        .await
+        .map_err(|e| {
+            eprintln!("{:?}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+
+    let wl_lios = lios
+        .iter()
+        .filter(|lio| lio.provider.as_str() == "Wiener Linien")
+        .collect::<Vec<&Lio>>();
+
     let dios = sqlx::query_as::<_, Dio>("SELECT provider, provider_id, line, direction FROM dios")
         .fetch_all(&app_state.pool)
         .await
@@ -407,18 +420,48 @@ pub async fn get_timetable(
         };
     });
 
-    let message = if !wl_dios.is_empty() {
-        let wl_message = wl::fetch_traffic_info_for_dios(&wl_dios).await;
-        (!wl_message.is_empty()).then_some(wl_message)
-    } else {
-        None
-    };
+    let wl_remarks = wl::fetch_traffic_info(&wl_dios, &wl_lios).await;
+
+    let lines_with_remarks = wl_remarks
+        .iter()
+        .flat_map(|r| r.lines.iter())
+        .collect::<Vec<&String>>();
+
+    let unverified_found_lios_ids = lios
+        .iter()
+        .filter(|l| !l.verified && lines_with_remarks.contains(&&l.line))
+        .map(|l| l.id.clone())
+        .collect::<Vec<String>>();
+
+    if !unverified_found_lios_ids.is_empty() {
+        let mut tx = app_state.pool.begin().await.map_err(|e| {
+            eprintln!("{:?}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+
+        for id in &unverified_found_lios_ids {
+            sqlx::query("UPDATE lios SET verified = true WHERE id = ?")
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .map_err(|e| {
+                    eprintln!("{:?}", e);
+                    StatusCode::INTERNAL_SERVER_ERROR
+                })?;
+        }
+
+        tx.commit().await.map_err(|e| {
+            eprintln!("{:?}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    }
 
     Ok((
         StatusCode::OK,
         Json(TimetableDto {
             trips: trips,
-            message: message,
+            remarks: wl_remarks,
+            message: None,
         }),
     ))
 }

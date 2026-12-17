@@ -4,9 +4,9 @@ use itertools::Itertools;
 use reqwest::Client;
 
 use crate::{
-    dtos::internal::{DepartureDto, TripDto},
+    dtos::internal::{DepartureDto, RemarkDto, RemarkKind, TripDto},
     models::{
-        internal::{Dio, Station},
+        internal::{Dio, Lio, Station},
         wl::{
             Departure, Line, MonitorData, MonitorResponse, StationCsvRow, TrafficInfoData,
             TrafficInfoResponse,
@@ -102,7 +102,6 @@ fn dio_line_pair_to_trip_dto(pair: &(&Dio, Option<&Line>)) -> TripDto {
     TripDto {
         line: dio.line.clone(),
         direction: dio.direction.clone(),
-        foot_minutes_to_station: 5,
         departures: line.map_or(vec![], |l| {
             l.departures
                 .departure
@@ -148,11 +147,12 @@ fn line_departure_to_departure_dto(d: &Departure) -> DepartureDto {
     }
 }
 
-pub async fn fetch_traffic_info_for_dios(dios: &Vec<&Dio>) -> String {
-    let lines = dios
-        .iter()
-        .map(|l| l.line.clone())
-        .unique()
+pub async fn fetch_traffic_info(dios: &Vec<&Dio>, lios: &Vec<&Lio>) -> Vec<RemarkDto> {
+    let lios_line_names = lios.iter().map(|l| l.line.clone());
+    let dios_line_names = dios.iter().map(|d| d.line.clone()).unique();
+
+    let lines = lios_line_names
+        .chain(dios_line_names)
         .collect::<Vec<String>>()
         .join(",");
 
@@ -182,12 +182,20 @@ pub async fn fetch_traffic_info_for_dios(dios: &Vec<&Dio>) -> String {
         .traffic_infos
         .iter()
         .filter(|ti| ti.category_id > 1)
-        .map(|ti| {
-            ti.description
-                .chars()
-                .map(|c| if c.is_control() { ' ' } else { c })
-                .collect::<String>()
+        .map(|ti| RemarkDto {
+            lines: ti.related_lines.clone(),
+            kind: if ti.category_id == 2 {
+                RemarkKind::DisruptionShort
+            } else {
+                RemarkKind::DisruptionLong
+            },
+            title: Some(
+                ti.title
+                    .chars()
+                    .map(|c| if c.is_control() { ' ' } else { c })
+                    .collect::<String>(),
+            ),
         })
-        .collect::<Vec<String>>()
-        .join(" | ")
+        .unique()
+        .collect::<Vec<RemarkDto>>()
 }

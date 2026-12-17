@@ -17,6 +17,14 @@ pub struct Dio {
 }
 
 #[derive(Debug, Clone, FromRow)]
+pub struct Lio {
+    pub id: String,
+    pub provider: String,
+    pub line: String,
+    pub verified: bool,
+}
+
+#[derive(Debug, Clone, FromRow)]
 pub struct SpotifyUserView {
     pub display_name: String,
     pub scopes: String,

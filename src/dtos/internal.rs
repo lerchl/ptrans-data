@@ -45,6 +45,7 @@ pub struct LioCreateDto {
 #[derive(Clone, Debug, Serialize)]
 pub struct TimetableDto {
     pub trips: Vec<TripDto>,
+    pub remarks: Vec<RemarkDto>,
     pub message: Option<String>,
 }
 
@@ -52,7 +53,6 @@ pub struct TimetableDto {
 pub struct TripDto {
     pub line: String,
     pub direction: String,
-    pub foot_minutes_to_station: i32,
     pub departures: Vec<DepartureDto>,
 }
 
@@ -63,6 +63,19 @@ pub struct DepartureDto {
     pub real_time: bool,
     pub late: bool,
     pub traffic_jam: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
+pub struct RemarkDto {
+    pub lines: Vec<String>,
+    pub kind: RemarkKind,
+    pub title: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
+pub enum RemarkKind {
+    DisruptionShort,
+    DisruptionLong,
 }
 
 #[derive(Clone, Debug, Serialize)]

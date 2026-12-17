@@ -115,7 +115,6 @@ fn dio_departures_pair_to_trip_dto(pair: &(&Dio, Vec<&Departure>)) -> TripDto {
     TripDto {
         line: dio.line.clone(),
         direction: dio.direction.clone(),
-        foot_minutes_to_station: 5,
         departures: departures
             .iter()
             .map(|d| departure_to_departure_dto(d))

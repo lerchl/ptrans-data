@@ -81,5 +81,7 @@ pub struct TrafficInfoData {
 pub struct TrafficInfo {
     #[serde(rename = "refTrafficInfoCategoryId")]
     pub category_id: i32,
-    pub description: String,
+    pub title: String,
+    #[serde(rename = "relatedLines")]
+    pub related_lines: Vec<String>,
 }
