@@ -22,7 +22,9 @@ use crate::{
     dtos::internal::VersionDto,
     models::internal::Station,
     services::{
-        internal::{create_lio, delete_lio, get_lio, get_timetable},
+        internal::{
+            create_dio, create_lio, delete_dio, delete_lio, get_dio, get_lio, get_timetable,
+        },
         spotify, wl,
     },
 };
@@ -123,6 +125,8 @@ async fn main() {
     let app = Router::new()
         .route("/version", get(version))
         .route("/timetable", get(get_timetable))
+        .route("/dio", get(get_dio).post(create_dio))
+        .route("/dio/{id}", delete(delete_dio))
         .route("/lio", get(get_lio).post(create_lio))
         .route("/lio/{id}", delete(delete_lio))
         .route("/spotify/authorize", get(spotify::get_authorize_redirect))

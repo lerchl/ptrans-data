@@ -5,7 +5,7 @@ use reqwest::Client;
 use crate::{
     dtos::internal::{DepartureDto, TripDto},
     models::{
-        internal::{IntervalLio, Station},
+        internal::{Dio, Station},
         oebb::{Departure, Departures, Location},
     },
 };
@@ -29,8 +29,8 @@ pub async fn fetch_stations(api_url: String, name: String) -> Result<Vec<Station
         .collect::<Vec<Station>>())
 }
 
-pub async fn fetch_trips_for_lios(api_url: String, lios: &Vec<&IntervalLio>) -> Vec<TripDto> {
-    let ids = lios
+pub async fn fetch_trips_for_dios(api_url: String, dios: &Vec<&Dio>) -> Vec<TripDto> {
+    let ids = dios
         .iter()
         .map(|l| l.provider_id.clone())
         .unique()
@@ -59,9 +59,9 @@ pub async fn fetch_trips_for_lios(api_url: String, lios: &Vec<&IntervalLio>) -> 
         })
     }
 
-    lios.iter()
-        .map(|lio| (*lio, find_departures_matching_lio(&all_departures, lio)))
-        .map(|pair| lio_departures_pair_to_trip_dto(&pair))
+    dios.iter()
+        .map(|dio| (*dio, find_departures_matching_dio(&all_departures, dio)))
+        .map(|pair| dio_departures_pair_to_trip_dto(&pair))
         .collect::<Vec<TripDto>>()
 }
 
@@ -88,9 +88,9 @@ pub async fn fetch_depatures_for_stations(
     Ok(departures)
 }
 
-fn find_departures_matching_lio<'a>(
+fn find_departures_matching_dio<'a>(
     departures: &'a Vec<Departure>,
-    lio: &'a IntervalLio,
+    dio: &'a Dio,
 ) -> Vec<&'a Departure> {
     departures
         .iter()
@@ -100,22 +100,21 @@ fn find_departures_matching_lio<'a>(
                 .name
                 .replace(" ", "")
                 .to_lowercase()
-                .contains(&lio.line.to_lowercase())
+                .contains(&dio.line.to_lowercase())
                 && departure
                     .direction
                     .to_lowercase()
-                    .contains(&lio.direction.to_lowercase())
+                    .contains(&dio.direction.to_lowercase())
         })
         .collect::<Vec<&Departure>>()
 }
 
-fn lio_departures_pair_to_trip_dto(pair: &(&IntervalLio, Vec<&Departure>)) -> TripDto {
-    let (lio, departures) = pair;
+fn dio_departures_pair_to_trip_dto(pair: &(&Dio, Vec<&Departure>)) -> TripDto {
+    let (dio, departures) = pair;
 
     TripDto {
-        line: lio.line.clone(),
-        direction: lio.direction.clone(),
-        foot_minutes_to_station: 5,
+        line: dio.line.clone(),
+        direction: dio.direction.clone(),
         departures: departures
             .iter()
             .map(|d| departure_to_departure_dto(d))

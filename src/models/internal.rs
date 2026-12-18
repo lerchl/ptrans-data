@@ -9,11 +9,19 @@ pub struct Station {
 }
 
 #[derive(Debug, Clone, FromRow)]
-pub struct IntervalLio {
+pub struct Dio {
     pub provider: String,
     pub provider_id: String,
     pub line: String,
     pub direction: String,
+}
+
+#[derive(Debug, Clone, FromRow)]
+pub struct Lio {
+    pub id: String,
+    pub provider: String,
+    pub line: String,
+    pub verified: bool,
 }
 
 #[derive(Debug, Clone, FromRow)]

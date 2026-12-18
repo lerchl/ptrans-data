@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "\n        INSERT INTO dios (id, provider, provider_id, station, line, direction)\n        VALUES (?, ?, ?, ?, ?, ?)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "f1ae40b9fb74f42bf38bc450003a3598dc79adc768086c889c3b4b82f36061a3"
+}

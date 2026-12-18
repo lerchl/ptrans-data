@@ -7,31 +7,44 @@ use uuid::Uuid;
 
 use crate::{
     AppState,
-    dtos::internal::{ErrorDto, LioCreateDto, LioViewDto, TimetableDto, TripDto},
+    dtos::internal::{
+        DioCreateDto, DioViewDto, ErrorDto, LioCreateDto, LioViewDto, TimetableDto, TripDto,
+    },
     models::{
-        internal::{IntervalLio, Station},
+        internal::{Dio, Lio, Station},
         oebb::Departure,
         wl::{Monitor, MonitorResponse},
     },
     services::{oebb, wl},
 };
 
-pub async fn get_lio(
+pub async fn get_dio(
     State(app_state): State<AppState>,
-) -> Result<Json<Vec<LioViewDto>>, StatusCode> {
-    let lios =
-        sqlx::query_as::<_, LioViewDto>("SELECT id, provider, station, line, direction FROM lios")
+) -> Result<Json<Vec<DioViewDto>>, StatusCode> {
+    let dios =
+        sqlx::query_as::<_, DioViewDto>("SELECT id, provider, station, line, direction FROM dios")
             .fetch_all(&app_state.pool)
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
+    Ok(Json(dios))
+}
+
+pub async fn get_lio(
+    State(app_state): State<AppState>,
+) -> Result<Json<Vec<LioViewDto>>, StatusCode> {
+    let lios = sqlx::query_as::<_, LioViewDto>("SELECT id, provider, line, verified FROM lios")
+        .fetch_all(&app_state.pool)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
     Ok(Json(lios))
 }
 
-pub async fn create_lio(
+pub async fn create_dio(
     State(app_state): State<AppState>,
-    Json(input): Json<LioCreateDto>,
-) -> Result<(StatusCode, Json<LioViewDto>), (StatusCode, Json<ErrorDto>)> {
+    Json(input): Json<DioCreateDto>,
+) -> Result<(StatusCode, Json<DioViewDto>), (StatusCode, Json<ErrorDto>)> {
     if input.provider.as_str() == "Wiener Linien" {
         let mut found_stations = app_state
             .stations
@@ -139,7 +152,7 @@ pub async fn create_lio(
 
         let create_result = sqlx::query!(
             r#"
-        INSERT INTO lios (id, provider, provider_id, station, line, direction)
+        INSERT INTO dios (id, provider, provider_id, station, line, direction)
         VALUES (?, ?, ?, ?, ?, ?)
         "#,
             id,
@@ -155,7 +168,7 @@ pub async fn create_lio(
         return match create_result {
             Ok(_) => Ok((
                 StatusCode::CREATED,
-                Json(LioViewDto {
+                Json(DioViewDto {
                     id,
                     provider: input.provider,
                     station: input.station,
@@ -166,7 +179,7 @@ pub async fn create_lio(
             Err(_e) => Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(ErrorDto {
-                    message: "Failed to create LIO.".to_string(),
+                    message: "Failed to create DIO.".to_string(),
                 }),
             )),
         };
@@ -237,7 +250,7 @@ pub async fn create_lio(
 
         let create_result = sqlx::query!(
             r#"
-        INSERT INTO lios (id, provider, provider_id, station, line, direction)
+        INSERT INTO dios (id, provider, provider_id, station, line, direction)
         VALUES (?, ?, ?, ?, ?, ?)
         "#,
             id,
@@ -253,7 +266,7 @@ pub async fn create_lio(
         return match create_result {
             Ok(_) => Ok((
                 StatusCode::CREATED,
-                Json(LioViewDto {
+                Json(DioViewDto {
                     id,
                     provider: input.provider,
                     station: input.station,
@@ -264,7 +277,7 @@ pub async fn create_lio(
             Err(_e) => Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(ErrorDto {
-                    message: "Failed to create LIO.".to_string(),
+                    message: "Failed to create DIO.".to_string(),
                 }),
             )),
         };
@@ -276,6 +289,64 @@ pub async fn create_lio(
             }),
         ));
     }
+}
+
+pub async fn create_lio(
+    State(app_state): State<AppState>,
+    Json(input): Json<LioCreateDto>,
+) -> Result<(StatusCode, Json<LioViewDto>), (StatusCode, Json<ErrorDto>)> {
+    if input.provider.as_str() != "Wiener Linien" {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ErrorDto {
+                message: format!("Provider '{}' not supported", input.provider),
+            }),
+        ));
+    }
+
+    let id = Uuid::new_v4().to_string();
+    let create_result = sqlx::query!(
+        r#"INSERT INTO lios (id, provider, line) VALUES (?, ?, ?)"#,
+        id,
+        input.provider,
+        input.line
+    )
+    .execute(&app_state.pool)
+    .await;
+
+    return match create_result {
+        Ok(_) => Ok((
+            StatusCode::CREATED,
+            Json(LioViewDto {
+                id,
+                provider: input.provider,
+                line: input.line,
+                verified: false,
+            }),
+        )),
+        Err(_e) => Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorDto {
+                message: "Failed to create LIO.".to_string(),
+            }),
+        )),
+    };
+}
+
+pub async fn delete_dio(
+    State(app_state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, StatusCode> {
+    let res = sqlx::query!("DELETE FROM dios WHERE id = ?", id)
+        .execute(&app_state.pool)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    if res.rows_affected() == 0 {
+        return Err(StatusCode::NOT_FOUND);
+    }
+
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn delete_lio(
@@ -297,28 +368,40 @@ pub async fn delete_lio(
 pub async fn get_timetable(
     State(app_state): State<AppState>,
 ) -> Result<(StatusCode, Json<TimetableDto>), StatusCode> {
-    let lios =
-        sqlx::query_as::<_, IntervalLio>("SELECT provider, provider_id, line, direction FROM lios")
-            .fetch_all(&app_state.pool)
-            .await
-            .map_err(|e| {
-                eprintln!("{:?}", e);
-                StatusCode::INTERNAL_SERVER_ERROR
-            })?;
+    let lios = sqlx::query_as::<_, Lio>("SELECT id, provider, line, verified FROM lios")
+        .fetch_all(&app_state.pool)
+        .await
+        .map_err(|e| {
+            eprintln!("{:?}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
 
     let wl_lios = lios
         .iter()
         .filter(|lio| lio.provider.as_str() == "Wiener Linien")
-        .collect::<Vec<&IntervalLio>>();
+        .collect::<Vec<&Lio>>();
 
-    let oebb_lios = lios
+    let dios = sqlx::query_as::<_, Dio>("SELECT provider, provider_id, line, direction FROM dios")
+        .fetch_all(&app_state.pool)
+        .await
+        .map_err(|e| {
+            eprintln!("{:?}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+
+    let wl_dios = dios
         .iter()
-        .filter(|lio| lio.provider.as_str() == "OEBB")
-        .collect::<Vec<&IntervalLio>>();
+        .filter(|dio| dio.provider.as_str() == "Wiener Linien")
+        .collect::<Vec<&Dio>>();
+
+    let oebb_dios = dios
+        .iter()
+        .filter(|dio| dio.provider.as_str() == "OEBB")
+        .collect::<Vec<&Dio>>();
 
     let mut trips = [
-        wl::fetch_trips_for_lios(&wl_lios).await,
-        oebb::fetch_trips_for_lios(app_state.oebb_api_url.clone(), &oebb_lios).await,
+        wl::fetch_trips_for_dios(&wl_dios).await,
+        oebb::fetch_trips_for_dios(app_state.oebb_api_url.clone(), &oebb_dios).await,
     ]
     .iter()
     .flatten()
@@ -337,18 +420,48 @@ pub async fn get_timetable(
         };
     });
 
-    let message = if !wl_lios.is_empty() {
-        let wl_message = wl::fetch_traffic_info_for_lios(&wl_lios).await;
-        (!wl_message.is_empty()).then_some(wl_message)
-    } else {
-        None
-    };
+    let wl_remarks = wl::fetch_traffic_info(&wl_dios, &wl_lios).await;
+
+    let lines_with_remarks = wl_remarks
+        .iter()
+        .flat_map(|r| r.lines.iter())
+        .collect::<Vec<&String>>();
+
+    let unverified_found_lios_ids = lios
+        .iter()
+        .filter(|l| !l.verified && lines_with_remarks.contains(&&l.line))
+        .map(|l| l.id.clone())
+        .collect::<Vec<String>>();
+
+    if !unverified_found_lios_ids.is_empty() {
+        let mut tx = app_state.pool.begin().await.map_err(|e| {
+            eprintln!("{:?}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+
+        for id in &unverified_found_lios_ids {
+            sqlx::query("UPDATE lios SET verified = true WHERE id = ?")
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .map_err(|e| {
+                    eprintln!("{:?}", e);
+                    StatusCode::INTERNAL_SERVER_ERROR
+                })?;
+        }
+
+        tx.commit().await.map_err(|e| {
+            eprintln!("{:?}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    }
 
     Ok((
         StatusCode::OK,
         Json(TimetableDto {
             trips: trips,
-            message: message,
+            remarks: wl_remarks,
+            message: None,
         }),
     ))
 }
