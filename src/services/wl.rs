@@ -184,11 +184,7 @@ pub async fn fetch_traffic_info(dios: &Vec<&Dio>, lios: &Vec<&Lio>) -> Vec<Remar
         .filter(|ti| ti.category_id > 1)
         .map(|ti| RemarkDto {
             lines: ti.related_lines.clone(),
-            kind: if ti.category_id == 2 {
-                RemarkKind::DisruptionShort
-            } else {
-                RemarkKind::DisruptionLong
-            },
+            kind: RemarkKind::Disruption,
             title: Some(
                 ti.title
                     .chars()

@@ -74,8 +74,7 @@ pub struct RemarkDto {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
 pub enum RemarkKind {
-    DisruptionShort,
-    DisruptionLong,
+    Disruption,
 }
 
 #[derive(Clone, Debug, Serialize)]
